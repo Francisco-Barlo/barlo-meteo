@@ -29,6 +29,11 @@ PASO = 0.04  # [parámetro] grados (~4,4 km de norte a sur, ~3,7 km de este a oe
 DECIMALES = 1  # m/s con un decimal, como el INUMET
 GUARDAR = 2  # [parámetro] cuántas corridas quedan publicadas
 FUENTE = 'SMN'  # (Francisco 06/12: "la cita, solo SMN")
+VERSION = 2  # 2: la tierra en 0 (si cambia, se vuelve a armar la corrida publicada)
+# La tierra: el modelo no trae una máscara, pero la humedad del suelo (SMOIS) vale 1,0 sobre el agua (mirado el 06/12 en el
+# río, frente a San Fernando, el Mitre y la bahía de Montevideo; en tierra, 0,12 a 0,19). Sobre tierra va u = v = 0, como
+# en el INUMET: la app ya entiende eso como tierra y no dibuja flechas ahí.
+AGUA_SMOIS = 0.99  # [parámetro]
 
 
 def pedido(url):
@@ -107,9 +112,13 @@ def recortar(archivo, rec, c, h, paso):
     with h5py.File(archivo, 'r') as f:
         if rec[0] is None:
             rec[0] = Recorte(f['lat'][:], f['lon'][:], paso)
-        dv, mv = f['dirViento10'][0], f['magViento10'][0]
+        dv, mv, sm = f['dirViento10'][0], f['magViento10'][0], f['SMOIS'][0]
         u, v = [], []
         for j, i in rec[0].idx:
+            if float(sm[j, i]) < AGUA_SMOIS:
+                u.append(0)
+                v.append(0)
+                continue
             d, m = math.radians(float(dv[j, i])), float(mv[j, i])  # de dónde viene, m/s
             u.append(round(-m * math.sin(d), DECIMALES))
             v.append(round(-m * math.cos(d), DECIMALES))
@@ -139,7 +148,7 @@ def main():
     if os.path.exists(indice):
         with open(indice, encoding='utf-8') as x:
             previo = json.load(x)
-    if not a.fecha and previo.get('corrida') == nombre(c):
+    if not a.fecha and previo.get('corrida') == nombre(c) and previo.get('version') == VERSION:
         print('la corrida %s ya está publicada' % nombre(c))
         return 0
     horas = a.horas or HORAS
@@ -169,7 +178,7 @@ def main():
             os.remove(os.path.join(a.salida, arch))
     caja = {'sur': SUR, 'norte': NORTE, 'oeste': OESTE, 'este': ESTE, 'paso': a.paso}
     with open(indice, 'w', encoding='utf-8') as x:
-        json.dump({'fuente': FUENTE, 'corrida': nombre(c), 'horas': hechas, 'corridas': corridas, 'caja': caja,
+        json.dump({'fuente': FUENTE, 'version': VERSION, 'corrida': nombre(c), 'horas': hechas, 'corridas': corridas, 'caja': caja,
                    'armado': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}, x, ensure_ascii=False, indent=1)
     print('corrida %s: %d horas recortadas en %s' % (nombre(c), len(hechas), a.salida))
     return 0
