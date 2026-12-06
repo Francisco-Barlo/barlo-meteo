@@ -1,0 +1,39 @@
+# BARLO · meteo · el viento del SMN recortado para el Río de la Plata (B4, 06/12/2026)
+# Cada 3 horas, más un reintento una hora después: el SMN publica cada corrida (00, 06, 12, 18 UTC) unas 2 h 30 min después.
+# Si la última corrida completa ya está en la rama "datos", no hace nada.
+name: viento SMN
+on:
+  schedule:
+    - cron: '10 3,4,9,10,15,16,21,22 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: viento-smn
+  cancel-in-progress: false
+jobs:
+  recortar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install h5py numpy
+      - name: traer lo publicado (rama datos)
+        run: |
+          git clone -q --depth 1 --branch datos "https://github.com/${{ github.repository }}.git" publicado || mkdir -p publicado
+          rm -rf publicado/.git
+      - name: recortar la última corrida
+        run: python recortar_smn.py --salida publicado/smn
+      - name: publicar (la rama datos, sin historia: el repositorio no crece)
+        run: |
+          cd publicado
+          git init -q -b datos
+          git config user.name "barlo-meteo"
+          git config user.email "barlo-meteo@users.noreply.github.com"
+          printf 'Viento del SMN recortado para el Río de la Plata. Fuente: SMN. Ver el README de la rama main.\n' > LEEME.txt
+          git add -A
+          git commit -q -m "viento SMN $(python -c "import json;print(json.load(open('smn/ultima.json'))['corrida'])")"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" datos
