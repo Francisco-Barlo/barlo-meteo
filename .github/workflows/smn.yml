@@ -27,7 +27,7 @@ jobs:
           rm -rf publicado/.git
       - name: recortar la última corrida
         run: python recortar_smn.py --salida publicado/smn
-      - name: publicar (la rama datos, sin historia: el repositorio no crece)
+      - name: "publicar (la rama datos, sin historia, para que el repositorio no crezca)"
         run: |
           cd publicado
           git init -q -b datos
