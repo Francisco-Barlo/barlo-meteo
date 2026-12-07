@@ -1,10 +1,12 @@
 # BARLO · meteo · el viento del SMN recortado para el Río de la Plata (B4, 06/12/2026)
-# Cada 3 horas, más un reintento una hora después: el SMN publica cada corrida (00, 06, 12, 18 UTC) unas 2 h 30 min después.
-# Si la última corrida completa ya está en la rama "datos", no hace nada.
+# (B4·páginas, Francisco 07/12) cada media hora, en minutos poco pedidos (GitHub saltea tareas programadas cuando está
+# cargado: el 06-07/12 corrió 3 de 8 veces y la app se quedó con una corrida de 19 h). El SMN publica cada corrida (00, 06,
+# 12, 18 UTC) en menos de 3 h (el 07/12 a las 14:54 UTC la de las 12 ya estaba entera). Se publica apenas están las primeras
+# horas y se completa después; si no hay horas nuevas, no publica nada.
 name: viento SMN
 on:
   schedule:
-    - cron: '10 3,4,9,10,15,16,21,22 * * *'
+    - cron: '23,53 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -26,8 +28,10 @@ jobs:
           git clone -q --depth 1 --branch datos "https://github.com/${{ github.repository }}.git" publicado || mkdir -p publicado
           rm -rf publicado/.git
       - name: recortar la última corrida
+        id: recorte
         run: python recortar_smn.py --salida publicado/smn
       - name: "publicar (la rama datos, sin historia, para que el repositorio no crezca)"
+        if: steps.recorte.outputs.cambio == 'true'
         run: |
           cd publicado
           git init -q -b datos
